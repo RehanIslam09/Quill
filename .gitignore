@@ -1,0 +1,83 @@
+# ==============================================================================
+# Quill Monorepo .gitignore
+# ==============================================================================
+
+# --- Reference Repositories (Read-only local clones, never tracked) ---
+reference/*
+!reference/README.md
+
+# --- Environment & Secrets ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.jks
+
+# --- Java & Maven ---
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+hs_err_pid*
+replay_pid*
+.flattened-pom.xml
+
+# --- Node.js, React, Vite & Next.js ---
+node_modules/
+.next/
+dist/
+dist-ssr/
+build/
+.vite/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+coverage/
+playwright-report/
+test-results/
+
+# --- Docker & Local Data Volumes ---
+.docker/
+pgdata/
+redisdata/
+
+# --- IntelliJ IDEA ---
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# --- VS Code ---
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+
+# --- OS Specific (Windows & macOS) ---
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- Logs & Temporary Files ---
+*.log
+logs/
+tmp/
+temp/
+*.swp
+*.swo
+*~

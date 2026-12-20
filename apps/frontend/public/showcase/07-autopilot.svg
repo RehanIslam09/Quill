@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="680" viewBox="0 0 960 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0B10"/>
+      <stop offset="100%" stop-color="#12131B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 120) rotate(130) scale(520 420)">
+      <stop offset="0%" stop-color="#7C6CFF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#30D158" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#30D158" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="680" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="680" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="678" rx="27" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <rect x="44" y="38" width="220" height="32" rx="16" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <circle cx="64" cy="54" r="5" fill="#7C6CFF"/>
+  <text x="80" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#D4D4D8" letter-spacing="1.2">07 · ROADMAP · COMING SOON</text>
+
+  <text x="44" y="128" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="38" font-weight="600" fill="#F5F5F7" letter-spacing="-0.8">Autonomous PR Autopilot</text>
+  <text x="44" y="164" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" fill="#A1A1A6">Self-healing test scaffolds, conflict checks, and continuous verification.</text>
+
+  
+    <rect x="44" y="210" width="872" height="416" rx="20" fill="#07070A" stroke="rgba(124,108,255,0.35)"/>
+    <rect x="78" y="246" width="380" height="340" rx="16" fill="#0E0E15" stroke="rgba(255,255,255,0.1)"/>
+    <text x="106" y="286" font-family="Inter, sans-serif" font-size="18" font-weight="600" fill="#F5F5F7">Autopilot Rules</text>
+    <rect x="372" y="266" width="56" height="28" rx="14" fill="#7C6CFF"/>
+    <circle cx="414" cy="280" r="10" fill="#FFFFFF"/>
+
+    <text x="106" y="340" font-family="Inter, sans-serif" font-size="16" fill="#D4D4D8">[x] Fix breaking caller signatures</text>
+    <text x="106" y="384" font-family="Inter, sans-serif" font-size="16" fill="#D4D4D8">[x] Generate regression test scaffolds</text>
+    <text x="106" y="428" font-family="Inter, sans-serif" font-size="16" fill="#D4D4D8">[x] Incremental re-index on push</text>
+    <text x="106" y="472" font-family="Inter, sans-serif" font-size="16" fill="#D4D4D8">[x] Post GitHub Check annotations</text>
+    <text x="106" y="516" font-family="Inter, sans-serif" font-size="16" fill="#8E8E93">[ ] Auto-merge when evidence passes</text>
+
+    <rect x="486" y="246" width="396" height="340" rx="16" fill="#0B0F14" stroke="rgba(10,132,255,0.28)"/>
+    <text x="514" y="286" font-family="ui-monospace, monospace" font-size="13" fill="#0A84FF">GENERATED TEST SCAFFOLD</text>
+    <text x="514" y="334" font-family="ui-monospace, monospace" font-size="15" fill="#FF7AB2">@Test</text>
+    <text x="514" y="366" font-family="ui-monospace, monospace" font-size="15" fill="#9CDCFE">void rollsBackOnPaymentDecline() {</text>
+    <text x="514" y="400" font-family="ui-monospace, monospace" font-size="15" fill="#D4D4D8">  assertThrows(AuthException.class,</text>
+    <text x="514" y="432" font-family="ui-monospace, monospace" font-size="15" fill="#D4D4D8">    () -&gt; orderService.checkoutAsync(req));</text>
+    <text x="514" y="466" font-family="ui-monospace, monospace" font-size="15" fill="#32D74B">  verify(inventoryRepo).release(req);</text>
+    <text x="514" y="500" font-family="ui-monospace, monospace" font-size="15" fill="#D4D4D8">}</text>
+    
+</svg>

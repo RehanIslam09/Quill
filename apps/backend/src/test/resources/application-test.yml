@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:quill}}
+    username: ${POSTGRES_USER:quill_dev}
+    password: ${POSTGRES_PASSWORD:change_me_local_dev_only}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+quill:
+  github:
+    webhook-secret: test-webhook-secret-for-integration-tests
+  jobs:
+    redis-queue-key: quill:jobs:notify:test

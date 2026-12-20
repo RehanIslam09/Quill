@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="680" viewBox="0 0 960 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0B10"/>
+      <stop offset="100%" stop-color="#12131B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 120) rotate(130) scale(520 420)">
+      <stop offset="0%" stop-color="#FF453A" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#0A84FF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="680" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="680" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="678" rx="27" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <rect x="44" y="38" width="220" height="32" rx="16" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <circle cx="64" cy="54" r="5" fill="#FF453A"/>
+  <text x="80" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#D4D4D8" letter-spacing="1.2">03 · DEPENDENCY GRAPH</text>
+
+  <text x="44" y="128" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="38" font-weight="600" fill="#F5F5F7" letter-spacing="-0.8">Multi-Hop Blast Radius Traversal</text>
+  <text x="44" y="164" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" fill="#A1A1A6">Recursive caller-callee graph exposes breaking callers across modules.</text>
+
+  
+    <rect x="44" y="210" width="872" height="416" rx="20" fill="#07070A" stroke="rgba(255,255,255,0.09)"/>
+    <line x1="290" y1="418" x2="480" y2="418" stroke="#FF453A" stroke-width="3"/>
+    <line x1="480" y1="418" x2="680" y2="310" stroke="#FFD60A" stroke-width="2.5"/>
+    <line x1="480" y1="418" x2="680" y2="520" stroke="#0A84FF" stroke-width="2.5"/>
+
+    <rect x="76" y="362" width="230" height="112" rx="16" fill="#130D0E" stroke="#FF453A" stroke-width="2"/>
+    <text x="98" y="396" font-family="ui-monospace, monospace" font-size="12" fill="#FF6961">BREAKING CALLER · HOP 1</text>
+    <text x="98" y="426" font-family="Inter, sans-serif" font-size="18" font-weight="600" fill="#F5F5F7">CheckoutController</text>
+    <text x="98" y="452" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">submit() :L37</text>
+
+    <rect x="372" y="352" width="224" height="132" rx="18" fill="#0E1522" stroke="#0A84FF" stroke-width="2"/>
+    <text x="394" y="388" font-family="ui-monospace, monospace" font-size="12" fill="#0A84FF">CHANGED SYMBOL</text>
+    <text x="394" y="422" font-family="Inter, sans-serif" font-size="20" font-weight="600" fill="#F5F5F7">OrderService</text>
+    <text x="394" y="450" font-family="ui-monospace, monospace" font-size="14" fill="#67D4FF">checkout(req)</text>
+
+    <rect x="656" y="254" width="228" height="106" rx="16" fill="#14120B" stroke="#FFD60A" stroke-width="1.8"/>
+    <text x="678" y="288" font-family="ui-monospace, monospace" font-size="12" fill="#FFD60A">DOWNSTREAM · HOP 2</text>
+    <text x="678" y="318" font-family="Inter, sans-serif" font-size="18" font-weight="600" fill="#F5F5F7">InventoryService</text>
+    <text x="678" y="344" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">reserve() @Tx</text>
+
+    <rect x="656" y="468" width="228" height="106" rx="16" fill="#0D1410" stroke="#30D158" stroke-width="1.8"/>
+    <text x="678" y="502" font-family="ui-monospace, monospace" font-size="12" fill="#32D74B">TEST SUITE</text>
+    <text x="678" y="532" font-family="Inter, sans-serif" font-size="18" font-weight="600" fill="#F5F5F7">OrderServiceTest</text>
+    <text x="678" y="558" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">Coverage impact</text>
+    
+</svg>

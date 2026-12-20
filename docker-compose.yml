@@ -1,0 +1,62 @@
+# ==============================================================================
+# Quill Local Development Infrastructure (Phase 1A)
+# Services: PostgreSQL 17 (with pgvector) and Redis 7
+# Application services (backend, frontend, workers) will be added in Phase 1B+.
+# ==============================================================================
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: quill-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-quill}
+      POSTGRES_USER: ${POSTGRES_USER:-quill_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - quill-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quill_dev} -d ${POSTGRES_DB:-quill}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: quill-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./infrastructure/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    networks:
+      - quill-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+networks:
+  quill-network:
+    name: quill-network
+    driver: bridge
+
+volumes:
+  postgres_data:
+    name: quill-postgres-data
+  redis_data:
+    name: quill-redis-data

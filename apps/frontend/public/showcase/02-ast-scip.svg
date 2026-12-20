@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="680" viewBox="0 0 960 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0B10"/>
+      <stop offset="100%" stop-color="#12131B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 120) rotate(130) scale(520 420)">
+      <stop offset="0%" stop-color="#67D4FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#0A84FF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#0A84FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="680" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="680" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="678" rx="27" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <rect x="44" y="38" width="220" height="32" rx="16" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <circle cx="64" cy="54" r="5" fill="#67D4FF"/>
+  <text x="80" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#D4D4D8" letter-spacing="1.2">02 · CODE INTELLIGENCE</text>
+
+  <text x="44" y="128" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="38" font-weight="600" fill="#F5F5F7" letter-spacing="-0.8">Tree-Sitter AST &amp; SCIP Symbols</text>
+  <text x="44" y="164" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" fill="#A1A1A6">Deterministic structural extraction into versioned Java identities.</text>
+
+  
+    <rect x="44" y="210" width="424" height="416" rx="20" fill="#07070A" stroke="rgba(255,255,255,0.09)"/>
+    <text x="72" y="250" font-family="ui-monospace, monospace" font-size="14" fill="#6E6E73">JAVA 21 SYNTAX TREE</text>
+    <text x="72" y="298" font-family="ui-monospace, monospace" font-size="16" fill="#FF7AB2">@Transactional</text>
+    <text x="72" y="332" font-family="ui-monospace, monospace" font-size="16" fill="#D4D4D8">public class <tspan fill="#67D4FF">OrderService</tspan> {</text>
+    <text x="96" y="368" font-family="ui-monospace, monospace" font-size="16" fill="#D4D4D8">public <tspan fill="#67D4FF">OrderReceipt</tspan> <tspan fill="#9CDCFE">checkout</tspan>(req)</text>
+    <text x="96" y="404" font-family="ui-monospace, monospace" font-size="16" fill="#6E6E73">  -> span: L54:C3 - L62:C4</text>
+    <text x="72" y="440" font-family="ui-monospace, monospace" font-size="16" fill="#D4D4D8">}</text>
+    <rect x="72" y="486" width="368" height="108" rx="14" fill="rgba(10,132,255,0.09)" stroke="rgba(10,132,255,0.3)"/>
+    <text x="94" y="522" font-family="ui-monospace, monospace" font-size="13" fill="#0A84FF">SYMBOL IDENTITY</text>
+    <text x="94" y="556" font-family="ui-monospace, monospace" font-size="15" fill="#F5F5F7">quill-java-sym-v1::OrderService#checkout()</text>
+
+    <rect x="492" y="210" width="424" height="416" rx="20" fill="#07070A" stroke="rgba(255,255,255,0.09)"/>
+    <text x="520" y="250" font-family="ui-monospace, monospace" font-size="14" fill="#6E6E73">CROSS-FILE RESOLUTION</text>
+    <rect x="520" y="280" width="368" height="82" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.09)"/>
+    <text x="542" y="314" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#F5F5F7">ImportScope &amp; TypeResolver</text>
+    <text x="542" y="342" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">Wildcard, package &amp; static imports</text>
+
+    <rect x="520" y="382" width="368" height="82" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.09)"/>
+    <text x="542" y="416" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#F5F5F7">Member &amp; Constructor Edges</text>
+    <text x="542" y="444" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">SCIP Java + AST reference candidates</text>
+
+    <rect x="520" y="484" width="368" height="110" rx="14" fill="rgba(48,209,88,0.08)" stroke="rgba(48,209,88,0.3)"/>
+    <text x="542" y="518" font-family="ui-monospace, monospace" font-size="13" fill="#32D74B">POSTGRESQL STORAGE</text>
+    <text x="542" y="550" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#F5F5F7">Version-Scoped Composite Keys</text>
+    <text x="542" y="576" font-family="ui-monospace, monospace" font-size="13" fill="#A1A1A6">Zero stale cross-commit links</text>
+    
+</svg>

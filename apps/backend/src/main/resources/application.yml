@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: quill-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:quill}}
+    username: ${POSTGRES_USER:quill_dev}
+    password: ${POSTGRES_PASSWORD:change_me_local_dev_only}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: quill-backend-pool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+server:
+  port: ${BACKEND_PORT:8080}
+
+quill:
+  api:
+    public-read-enabled: ${QUILL_API_PUBLIC_READ_ENABLED:false}
+    allowed-origins: ${QUILL_API_ALLOWED_ORIGINS:http://localhost:3000}
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
+  github:
+    app-id: ${GITHUB_APP_ID:}
+    app-slug: ${GITHUB_APP_SLUG:}
+    private-key-path: ${GITHUB_APP_PRIVATE_KEY_PATH:}
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
+  jobs:
+    redis-queue-key: ${QUILL_JOBS_QUEUE_KEY:quill:jobs:notify}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: false
+
+logging:
+  level:
+    root: ${QUILL_LOG_LEVEL:INFO}
+    dev.quill: ${QUILL_LOG_LEVEL:INFO}
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"

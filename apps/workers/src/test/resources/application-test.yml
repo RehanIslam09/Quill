@@ -1,0 +1,14 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+quill:
+  jobs:
+    redis-queue-key: quill:jobs:notify:test
+    poll-interval-ms: 500
+    sweeper-interval-ms: 1000
+    lease-duration-seconds: 30
+    enabled: false

@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --quill-bg-base: #000000;
+  --quill-bg-raised: #0a0a0c;
+  --quill-glass-fill: rgba(255, 255, 255, 0.04);
+  --quill-glass-hover: rgba(255, 255, 255, 0.07);
+  --quill-glass-border: rgba(255, 255, 255, 0.08);
+  --quill-text-primary: #f5f5f7;
+  --quill-text-secondary: #a1a1a6;
+  --quill-text-tertiary: #6e6e73;
+  --quill-accent: #0a84ff;
+  --quill-accent-glow: #7c6cff;
+  --quill-safe: #30d158;
+  --quill-warning: #ffd60a;
+  --quill-breaking: #ff453a;
+  --quill-ease-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--quill-bg-base);
+    color: var(--quill-text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(10, 132, 255, 0.28);
+    color: #f5f5f7;
+  }
+}
+
+.quill-surface {
+  background: var(--quill-bg-raised);
+  border: 1px solid var(--quill-glass-border);
+}
+
+.quill-glass {
+  background: var(--quill-glass-fill);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--quill-glass-border);
+}
+
+.quill-display {
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.quill-brand-font {
+  font-family: var(--font-quill-brand), "Playfair Display", Georgia, serif;
+  font-style: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="680" viewBox="0 0 960 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B0B10"/>
+      <stop offset="100%" stop-color="#12131B"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 120) rotate(130) scale(520 420)">
+      <stop offset="0%" stop-color="#0A84FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7C6CFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#7C6CFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="680" rx="28" fill="url(#bg)"/>
+  <rect width="960" height="680" rx="28" fill="url(#glow)"/>
+  <rect x="1" y="1" width="958" height="678" rx="27" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+
+  <!-- Top Header Bar -->
+  <rect x="44" y="38" width="220" height="32" rx="16" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
+  <circle cx="64" cy="54" r="5" fill="#0A84FF"/>
+  <text x="80" y="59" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#D4D4D8" letter-spacing="1.2">01 · INGESTION</text>
+
+  <text x="44" y="128" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="38" font-weight="600" fill="#F5F5F7" letter-spacing="-0.8">GitHub Webhook Ingestion</text>
+  <text x="44" y="164" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" fill="#A1A1A6">HMAC-SHA256 verification &amp; idempotent PR revision snapshots.</text>
+
+  
+    <rect x="44" y="210" width="872" height="416" rx="20" fill="#07070A" stroke="rgba(255,255,255,0.09)"/>
+    <rect x="44" y="210" width="872" height="48" rx="20" fill="rgba(255,255,255,0.03)"/>
+    <text x="72" y="240" font-family="ui-monospace, monospace" font-size="14" fill="#A1A1A6">POST /api/webhooks/github</text>
+    <rect x="744" y="223" width="144" height="24" rx="12" fill="rgba(48,209,88,0.16)" stroke="rgba(48,209,88,0.4)"/>
+    <text x="765" y="239" font-family="ui-monospace, monospace" font-size="12" fill="#32D74B">202 ACCEPTED</text>
+
+    <rect x="76" y="294" width="240" height="120" rx="16" fill="rgba(255,255,255,0.03)" stroke="rgba(10,132,255,0.35)"/>
+    <text x="98" y="328" font-family="ui-monospace, monospace" font-size="13" fill="#0A84FF">SIGNATURE</text>
+    <text x="98" y="362" font-family="Inter, sans-serif" font-size="20" font-weight="600" fill="#F5F5F7">HMAC-SHA256</text>
+    <text x="98" y="390" font-family="ui-monospace, monospace" font-size="13" fill="#8E8E93">Constant-time check</text>
+
+    <path d="M326 354 H368" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="4 4"/>
+
+    <rect x="378" y="294" width="240" height="120" rx="16" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.12)"/>
+    <text x="400" y="328" font-family="ui-monospace, monospace" font-size="13" fill="#9F92FF">REVISION</text>
+    <text x="400" y="362" font-family="Inter, sans-serif" font-size="20" font-weight="600" fill="#F5F5F7">Immutable SHA</text>
+    <text x="400" y="390" font-family="ui-monospace, monospace" font-size="13" fill="#8E8E93">base -&gt; head isolated</text>
+
+    <path d="M628 354 H670" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-dasharray="4 4"/>
+
+    <rect x="680" y="294" width="204" height="120" rx="16" fill="rgba(255,255,255,0.03)" stroke="rgba(48,209,88,0.35)"/>
+    <text x="702" y="328" font-family="ui-monospace, monospace" font-size="13" fill="#32D74B">DURABLE JOB</text>
+    <text x="702" y="362" font-family="Inter, sans-serif" font-size="20" font-weight="600" fill="#F5F5F7">ANALYZE_PR</text>
+    <text x="702" y="390" font-family="ui-monospace, monospace" font-size="13" fill="#8E8E93">Leased worker</text>
+
+    <rect x="76" y="446" width="808" height="148" rx="14" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.07)"/>
+    <text x="102" y="484" font-family="ui-monospace, monospace" font-size="15" fill="#A1A1A6">delivery_id: &quot;8c4a19e2-7b1f-4d8a&quot;  |  event: pull_request.synchronize</text>
+    <text x="102" y="518" font-family="ui-monospace, monospace" font-size="15" fill="#67D4FF">workspace: git worktree @ exact head_sha (read-isolated)</text>
+    <text x="102" y="552" font-family="ui-monospace, monospace" font-size="15" fill="#32D74B">postgres: committed transactionally  |  redis: worker notified</text>
+    
+</svg>

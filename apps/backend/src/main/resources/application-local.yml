@@ -1,0 +1,8 @@
+management:
+  endpoint:
+    health:
+      show-details: always
+
+quill:
+  api:
+    public-read-enabled: true

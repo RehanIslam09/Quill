@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: quill-workers
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../../.env[.properties]
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:quill}}
+    username: ${POSTGRES_USER:quill_dev}
+    password: ${POSTGRES_PASSWORD:change_me_local_dev_only}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: quill-workers-pool
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+quill:
+  ast:
+    chunk-size: ${AST_CHUNK_SIZE:100}
+    max-file-size-bytes: ${AST_MAX_FILE_SIZE_BYTES:1048576}
+    max-traversal-depth: ${AST_MAX_TRAVERSAL_DEPTH:64}
+    max-declarations-per-file: ${AST_MAX_DECLARATIONS_PER_FILE:2000}
+    parse-timeout-millis: ${AST_PARSE_TIMEOUT_MILLIS:2000}
+    max-concurrency: ${AST_MAX_CONCURRENCY:4}
+    max-pending-tasks: ${AST_MAX_PENDING_TASKS:64}
+  discovery:
+    max-file-size-bytes: ${DISCOVERY_MAX_FILE_SIZE_BYTES:1048576}
+    respect-gitignore: ${DISCOVERY_RESPECT_GITIGNORE:true}
+  workspace:
+    root: ${WORKSPACE_SANDBOX_ROOT:${java.io.tmpdir}/quill-workspaces}
+    max-concurrent-operations: ${WORKSPACE_MAX_CONCURRENT_OPS:4}
+    cleanup-enabled: ${WORKSPACE_CLEANUP_ENABLED:true}
+    lock-timeout-seconds: ${WORKSPACE_LOCK_TIMEOUT_SECONDS:60}
+  jobs:
+    redis-queue-key: ${QUILL_JOBS_QUEUE_KEY:quill:jobs:notify}
+    poll-interval-ms: ${WORKER_POLL_INTERVAL_MS:2000}
+    sweeper-interval-ms: ${WORKER_SWEEPER_INTERVAL_MS:15000}
+    lease-duration-seconds: ${WORKER_LEASE_DURATION_SECONDS:300}
+    enabled: ${WORKER_EXECUTION_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+  info:
+    env:
+      enabled: false
+
+logging:
+  level:
+    root: ${QUILL_LOG_LEVEL:INFO}
+    dev.quill: ${QUILL_LOG_LEVEL:INFO}
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"
