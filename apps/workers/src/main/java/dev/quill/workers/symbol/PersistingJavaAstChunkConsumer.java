@@ -8,6 +8,7 @@ import dev.quill.engine.indexer.ast.JavaAstExtractionContext;
 import dev.quill.engine.indexer.symbol.AstToSemanticSymbolMapper;
 import dev.quill.engine.indexer.symbol.AstToSemanticSymbolMapper.MappingResult;
 import dev.quill.engine.indexer.symbol.SemanticSymbol;
+import dev.quill.workers.persistence.WorkerFileInventoryRepository.VersionFencingContext;
 import dev.quill.workers.persistence.WorkerSymbolPersistenceRepository;
 import dev.quill.workers.persistence.WorkerSymbolPersistenceRepository.PersistenceStats;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -47,8 +48,17 @@ public class PersistingJavaAstChunkConsumer implements JavaAstChunkConsumer {
 
     @Override
     public void accept(JavaAstExtractionContext context, BatchJavaParseResult batchResult) {
+        throw new UnsupportedOperationException(
+                "Worker AST symbol persistence requires an explicit VersionFencingContext");
+    }
+
+    public void accept(
+            JavaAstExtractionContext context,
+            BatchJavaParseResult batchResult,
+            VersionFencingContext fencing) {
         Objects.requireNonNull(context, "context must not be null");
         Objects.requireNonNull(batchResult, "batchResult must not be null");
+        Objects.requireNonNull(fencing, "fencing must not be null");
 
         Timer.Sample timerSample = Timer.start(meterRegistry);
         Map<String, List<SemanticSymbol>> symbolsByFile = new LinkedHashMap<>();
@@ -90,7 +100,7 @@ public class PersistingJavaAstChunkConsumer implements JavaAstChunkConsumer {
         }
 
         PersistenceStats stats = persistenceRepository.persistChunkSymbols(
-                context.repositoryVersionId(), symbolsByFile, clearedPaths);
+                context.repositoryVersionId(), symbolsByFile, clearedPaths, fencing);
 
         if (stats.symbolsPersisted() > 0) {
             meterRegistry.counter("quill.symbol.persisted").increment(stats.symbolsPersisted());

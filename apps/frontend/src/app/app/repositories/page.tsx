@@ -248,11 +248,18 @@ export default function RepositoriesPage() {
                   return (
                     <tr key={repo.id} className="transition-colors hover:bg-white/[0.02]">
                       <td className="px-5 py-3.5">
-                        <div className="font-medium text-[#F5F5F7]">{repo.fullName}</div>
-                        <div className="mt-0.5 font-mono text-[11px] text-[#6E6E73]">
-                          {repo.defaultBranch}
-                          {repo.primaryLanguage ? ` · ${repo.primaryLanguage}` : ""}
-                        </div>
+                        <Link
+                          href={`/app/repositories/${repo.id}`}
+                          className="group inline-flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A84FF]"
+                        >
+                          <span className="font-medium text-[#F5F5F7] transition-colors group-hover:text-[#0A84FF]">
+                            {repo.fullName}
+                          </span>
+                          <span className="mt-0.5 font-mono text-[11px] text-[#6E6E73]">
+                            {repo.defaultBranch}
+                            {repo.primaryLanguage ? ` · ${repo.primaryLanguage}` : ""}
+                          </span>
+                        </Link>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-[11px] text-[#A1A1A6]">
                         {repo.latestCommitSha ? repo.latestCommitSha.slice(0, 7) : "—"}

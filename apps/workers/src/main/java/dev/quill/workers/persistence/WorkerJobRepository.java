@@ -26,7 +26,25 @@ public class WorkerJobRepository {
             UUID pullRequestRevisionId,
             int attemptCount,
             int maxAttempts,
-            boolean recoveredLease) {
+            boolean recoveredLease,
+            String workerId) {
+
+        public ClaimedWorkerJob(
+                UUID id,
+                UUID repositoryId,
+                String jobType,
+                String targetSha,
+                UUID pullRequestRevisionId,
+                int attemptCount,
+                int maxAttempts,
+                boolean recoveredLease) {
+            this(id, repositoryId, jobType, targetSha, pullRequestRevisionId,
+                    attemptCount, maxAttempts, recoveredLease, null);
+        }
+
+        public WorkerFileInventoryRepository.VersionFencingContext toFencingContext() {
+            return new WorkerFileInventoryRepository.VersionFencingContext(id, workerId, attemptCount);
+        }
     }
 
     private final JdbcTemplate jdbcTemplate;
@@ -43,8 +61,8 @@ public class WorkerJobRepository {
                     SELECT id, (status = 'RUNNING') AS was_running
                     FROM analysis_jobs
                     WHERE (
-                        (status = 'PENDING' AND next_attempt_at <= now())
-                        OR (status = 'RUNNING' AND lease_expires_at < now())
+                        (status = 'PENDING' AND next_attempt_at <= clock_timestamp())
+                        OR (status = 'RUNNING' AND lease_expires_at < clock_timestamp())
                     )
                       AND attempt_count < max_attempts
                     ORDER BY created_at ASC
@@ -54,9 +72,9 @@ public class WorkerJobRepository {
                 UPDATE analysis_jobs j
                 SET status = 'RUNNING',
                     worker_id = ?,
-                    heartbeat_at = now(),
-                    lease_expires_at = now() + (? * interval '1 second'),
-                    started_at = COALESCE(j.started_at, now()),
+                    heartbeat_at = clock_timestamp(),
+                    lease_expires_at = clock_timestamp() + (? * interval '1 second'),
+                    started_at = COALESCE(j.started_at, clock_timestamp()),
                     attempt_count = j.attempt_count + 1
                 FROM candidate
                 WHERE j.id = candidate.id
@@ -74,10 +92,31 @@ public class WorkerJobRepository {
                         rs.getObject("pull_request_revision_id", UUID.class),
                         rs.getInt("attempt_count"),
                         rs.getInt("max_attempts"),
-                        rs.getBoolean("was_running")),
+                        rs.getBoolean("was_running"),
+                        workerId),
                 workerId,
                 leaseSeconds);
         return claimed.stream().findFirst();
+    }
+
+    /**
+     * Releases a claimed job back to {@code PENDING} without consuming an attempt when another
+     * active worker currently holds indexing ownership on the same repository version.
+     */
+    @Transactional
+    public boolean deferConcurrentJob(UUID jobId, String workerId, Duration retryDelay) {
+        long delayMillis = Math.max(100L, retryDelay.toMillis());
+        return jdbcTemplate.update(
+                """
+                UPDATE analysis_jobs
+                SET status = 'PENDING',
+                    worker_id = NULL,
+                    lease_expires_at = NULL,
+                    attempt_count = GREATEST(0, attempt_count - 1),
+                    next_attempt_at = clock_timestamp() + (? * interval '1 millisecond')
+                WHERE id = ? AND worker_id = ? AND status = 'RUNNING'
+                """,
+                delayMillis, jobId, workerId) == 1;
     }
 
     @Transactional
@@ -86,8 +125,8 @@ public class WorkerJobRepository {
         return jdbcTemplate.update(
                 """
                 UPDATE analysis_jobs
-                SET heartbeat_at = now(),
-                    lease_expires_at = now() + (? * interval '1 second')
+                SET heartbeat_at = clock_timestamp(),
+                    lease_expires_at = clock_timestamp() + (? * interval '1 second')
                 WHERE id = ? AND worker_id = ? AND status = 'RUNNING'
                 """,
                 leaseSeconds, jobId, workerId) == 1;
@@ -161,6 +200,78 @@ public class WorkerJobRepository {
             UUID revisionId,
             String baseSha,
             String headSha) {
+    }
+
+    public record RepositoryIndexContext(
+            UUID repositoryId,
+            String repositoryFullName,
+            String defaultBranch,
+            UUID repositoryVersionId,
+            String versionCommitSha) {
+    }
+
+    public Optional<UUID> findJobRepositoryVersionId(UUID jobId) {
+        List<UUID> ids = jdbcTemplate.query(
+                "SELECT repository_version_id FROM analysis_jobs WHERE id = ?",
+                (rs, rowNum) -> rs.getObject("repository_version_id", UUID.class),
+                jobId);
+        return ids.isEmpty() ? Optional.empty() : Optional.ofNullable(ids.get(0));
+    }
+
+    public Optional<RepositoryIndexContext> loadRepositoryIndexContext(UUID jobId) {
+        List<RepositoryIndexContext> rows = jdbcTemplate.query(
+                """
+                SELECT r.id AS repository_id,
+                       r.full_name,
+                       r.default_branch,
+                       aj.repository_version_id,
+                       rv.commit_sha
+                FROM analysis_jobs aj
+                JOIN repositories r ON r.id = aj.repository_id
+                LEFT JOIN repository_versions rv ON rv.id = aj.repository_version_id
+                WHERE aj.id = ?
+                """,
+                (rs, rowNum) -> new RepositoryIndexContext(
+                        rs.getObject("repository_id", UUID.class),
+                        rs.getString("full_name"),
+                        rs.getString("default_branch"),
+                        rs.getObject("repository_version_id", UUID.class),
+                        rs.getString("commit_sha")),
+                jobId);
+        return rows.stream().findFirst();
+    }
+
+    public record RepositoryGitAuthContext(
+            UUID repositoryId,
+            boolean isPrivate,
+            String repositoryStatus,
+            UUID installationInternalId,
+            long githubInstallationId,
+            String installationStatus) {
+    }
+
+    public Optional<RepositoryGitAuthContext> loadRepositoryGitAuthContext(UUID repositoryId) {
+        List<RepositoryGitAuthContext> rows = jdbcTemplate.query(
+                """
+                SELECT r.id AS repository_id,
+                       r.is_private,
+                       r.status AS repository_status,
+                       gi.id AS installation_internal_id,
+                       gi.github_installation_id,
+                       gi.status AS installation_status
+                FROM repositories r
+                JOIN github_installations gi ON gi.id = r.installation_id
+                WHERE r.id = ?
+                """,
+                (rs, rowNum) -> new RepositoryGitAuthContext(
+                        rs.getObject("repository_id", UUID.class),
+                        rs.getBoolean("is_private"),
+                        rs.getString("repository_status"),
+                        rs.getObject("installation_internal_id", UUID.class),
+                        rs.getLong("github_installation_id"),
+                        rs.getString("installation_status")),
+                repositoryId);
+        return rows.stream().findFirst();
     }
 
     public Optional<PrIngestionContext> loadPrIngestionContext(UUID pullRequestRevisionId) {

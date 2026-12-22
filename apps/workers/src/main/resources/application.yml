@@ -26,6 +26,9 @@ spring:
       timeout: 3s
 
 quill:
+  github:
+    app-id: ${GITHUB_APP_ID:}
+    private-key-path: ${GITHUB_APP_PRIVATE_KEY_PATH:}
   ast:
     chunk-size: ${AST_CHUNK_SIZE:100}
     max-file-size-bytes: ${AST_MAX_FILE_SIZE_BYTES:1048576}

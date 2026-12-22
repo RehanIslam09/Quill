@@ -10,5 +10,15 @@ public record FileDiscoveryResult(
         UUID repositoryId,
         UUID repositoryVersionId,
         String commitSha,
-        RepositoryInventory inventory) {
+        RepositoryInventory inventory,
+        boolean reused,
+        String versionIndexStatus) {
+
+    public FileDiscoveryResult(
+            UUID repositoryId,
+            UUID repositoryVersionId,
+            String commitSha,
+            RepositoryInventory inventory) {
+        this(repositoryId, repositoryVersionId, commitSha, inventory, false, "INDEXING");
+    }
 }

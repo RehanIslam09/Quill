@@ -71,4 +71,22 @@ class QuillBackendContextIT extends AbstractPostgresIntegrationTest {
         assertTrue(response.body().contains("\"postgresVector\""));
         assertTrue(response.body().contains("\"redisConnectivity\""));
     }
+
+    @Test
+    void shouldDenyUnauthenticatedExplorerRoutesWhenPublicReadDisabled() throws Exception {
+        var client = HttpClient.newHttpClient();
+        String base = "http://localhost:" + port + "/api/v1/repositories/11111111-1111-1111-1111-111111111111";
+        for (String path : new String[] {
+                base,
+                base + "/versions",
+                base + "/versions/22222222-2222-2222-2222-222222222222/files",
+                base + "/versions/22222222-2222-2222-2222-222222222222/symbols"
+        }) {
+            var request = HttpRequest.newBuilder(URI.create(path))
+                    .GET()
+                    .build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(403, response.statusCode(), "Expected 403 for unauthenticated GET " + path);
+        }
+    }
 }

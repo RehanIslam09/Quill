@@ -4,6 +4,7 @@ import dev.quill.engine.indexer.ast.JavaAstParser;
 import dev.quill.engine.indexer.ast.JavaBatchAstExtractor;
 import dev.quill.engine.indexer.ast.JavaParseLimits;
 import dev.quill.engine.indexer.ast.treesitter.TreeSitterJavaAstParser;
+import dev.quill.engine.indexer.diff.DiffLimits;
 import dev.quill.engine.indexer.symbol.AstToSemanticSymbolMapper;
 import dev.quill.engine.indexer.discovery.FileContentHasher;
 import dev.quill.engine.indexer.discovery.FileExclusionConfig;
@@ -13,12 +14,16 @@ import dev.quill.engine.indexer.git.GitCredentialProvider;
 import dev.quill.engine.indexer.git.GitRepositoryClient;
 import dev.quill.engine.indexer.git.JGitRepositoryClient;
 import dev.quill.engine.indexer.git.RemoteRepositoryValidator;
-import dev.quill.engine.indexer.git.UnauthenticatedGitCredentialProvider;
 import dev.quill.engine.indexer.git.WorkspacePathGuard;
+import dev.quill.engine.indexer.git.github.CachingGitHubInstallationTokenProvider;
+import dev.quill.engine.indexer.git.github.GitHubInstallationTokenClient;
+import dev.quill.engine.indexer.git.github.HttpGitHubInstallationTokenClient;
 import dev.quill.engine.indexer.workspace.FileChannelWorkspaceLockProvider;
 import dev.quill.engine.indexer.workspace.RepositoryWorkspaceManager;
 import dev.quill.engine.indexer.workspace.WorkspaceLockProvider;
 import dev.quill.workers.ast.JavaAstExtractionConfig;
+import dev.quill.workers.persistence.WorkerJobRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.file.Path;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,8 +52,21 @@ public class WorkspaceConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public GitCredentialProvider gitCredentialProvider() {
-        return new UnauthenticatedGitCredentialProvider();
+    public GitHubInstallationTokenClient gitHubInstallationTokenClient(
+            @Value("${quill.github.app-id:}") String appId,
+            @Value("${quill.github.private-key-path:}") String privateKeyPath) {
+        return new CachingGitHubInstallationTokenProvider(
+                new HttpGitHubInstallationTokenClient(appId, privateKeyPath));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public GitCredentialProvider gitCredentialProvider(
+            WorkerJobRepository jobRepository,
+            GitHubInstallationTokenClient tokenClient,
+            RemoteRepositoryValidator validator,
+            MeterRegistry meterRegistry) {
+        return new GitHubAppCredentialProvider(jobRepository, tokenClient, validator, meterRegistry);
     }
 
     @Bean
@@ -130,6 +148,34 @@ public class WorkspaceConfiguration {
                 boundedConcurrency,
                 maxPendingTasks);
         return new JavaAstExtractionConfig(chunkSize, limits);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public DiffLimits diffLimits(
+            @Value("${quill.diff.max-changed-files:500}") int maxChangedFiles,
+            @Value("${quill.diff.max-raw-diff-entries:2000}") int maxRawDiffEntries,
+            @Value("${quill.diff.max-total-diff-bytes:5242880}") long maxTotalDiffBytes,
+            @Value("${quill.diff.max-blob-bytes-for-diff:1048576}") int maxBlobBytesForDiff,
+            @Value("${quill.diff.max-per-file-patch-bytes:262144}") int maxPerFilePatchBytes,
+            @Value("${quill.diff.max-hunks-per-file:200}") int maxHunksPerFile,
+            @Value("${quill.diff.max-lines-per-hunk:500}") int maxLinesPerHunk,
+            @Value("${quill.diff.rename-limit:1000}") int renameLimit,
+            @Value("${quill.diff.context-lines:3}") int contextLines,
+            @Value("${quill.diff.max-processing-seconds:30}") long maxProcessingSeconds,
+            @Value("${quill.diff.persistence-batch-size:200}") int persistenceBatchSize) {
+        return new DiffLimits(
+                maxChangedFiles,
+                maxRawDiffEntries,
+                maxTotalDiffBytes,
+                maxBlobBytesForDiff,
+                maxPerFilePatchBytes,
+                maxHunksPerFile,
+                maxLinesPerHunk,
+                renameLimit,
+                contextLines,
+                Duration.ofSeconds(Math.max(1L, maxProcessingSeconds)),
+                persistenceBatchSize);
     }
 
     @Bean

@@ -7,6 +7,7 @@ import dev.quill.engine.graph.resolution.ResolutionMethod;
 import dev.quill.engine.graph.resolution.ResolutionStatus;
 import dev.quill.engine.indexer.ast.reference.AttributionStatus;
 import dev.quill.engine.indexer.ast.reference.ReferenceKind;
+import dev.quill.workers.persistence.WorkerFileInventoryRepository.VersionFencingContext;
 import dev.quill.workers.resolution.ReferenceKeyGenerator;
 import java.sql.Array;
 import java.sql.Connection;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,13 +59,46 @@ public class WorkerReferencePersistenceRepository {
     }
 
     private final JdbcTemplate jdbcTemplate;
+    private final WorkerFileInventoryRepository inventoryRepository;
 
     public WorkerReferencePersistenceRepository(JdbcTemplate jdbcTemplate) {
+        this(jdbcTemplate, new WorkerFileInventoryRepository(jdbcTemplate));
+    }
+
+    @Autowired
+    public WorkerReferencePersistenceRepository(
+            JdbcTemplate jdbcTemplate,
+            WorkerFileInventoryRepository inventoryRepository) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate must not be null");
+        this.inventoryRepository = Objects.requireNonNull(
+                inventoryRepository, "inventoryRepository must not be null");
+    }
+
+    /**
+     * Test-only unfenced reference/edge persistence helper.
+     * Production worker paths must invoke
+     * {@link #replaceVersionReferencesAndEdges(UUID, List, String, VersionFencingContext)}.
+     */
+    @Transactional
+    public PersistenceResult replaceVersionReferencesAndEdges(
+            UUID repositoryVersionId,
+            List<FileResolutionResult> fileResolutions,
+            String provenance) {
+        return replaceVersionReferencesAndEdgesInternal(repositoryVersionId, fileResolutions, provenance);
     }
 
     @Transactional
     public PersistenceResult replaceVersionReferencesAndEdges(
+            UUID repositoryVersionId,
+            List<FileResolutionResult> fileResolutions,
+            String provenance,
+            VersionFencingContext fencing) {
+        Objects.requireNonNull(repositoryVersionId, "repositoryVersionId must not be null");
+        inventoryRepository.assertFencedOwnership(repositoryVersionId, fencing);
+        return replaceVersionReferencesAndEdgesInternal(repositoryVersionId, fileResolutions, provenance);
+    }
+
+    private PersistenceResult replaceVersionReferencesAndEdgesInternal(
             UUID repositoryVersionId,
             List<FileResolutionResult> fileResolutions,
             String provenance) {

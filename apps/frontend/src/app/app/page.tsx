@@ -210,8 +210,8 @@ export default function DashboardPage() {
                       {status ?? "UNINDEXED"}
                     </span>
                     <Link
-                      href="/app/repositories"
-                      aria-label={`Inspect ${repo.fullName} in repositories`}
+                      href={`/app/repositories/${repo.id}`}
+                      aria-label={`Open ${repo.fullName} explorer`}
                       className="text-[#6E6E73] transition-colors hover:text-[#F5F5F7]"
                     >
                       <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

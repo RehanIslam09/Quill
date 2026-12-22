@@ -7,6 +7,8 @@ import dev.quill.engine.graph.resolution.ResolutionSummary;
 import dev.quill.engine.graph.resolution.VersionSymbolIndex;
 import dev.quill.engine.graph.resolution.VersionedSymbol;
 import dev.quill.engine.indexer.ast.reference.ExtractedFileReferences;
+import dev.quill.workers.persistence.WorkerFileInventoryRepository;
+import dev.quill.workers.persistence.WorkerFileInventoryRepository.VersionFencingContext;
 import dev.quill.workers.persistence.WorkerReferencePersistenceRepository;
 import dev.quill.workers.persistence.WorkerReferencePersistenceRepository.PersistenceResult;
 import dev.quill.workers.persistence.WorkerSymbolPersistenceRepository;
@@ -18,12 +20,13 @@ import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
- * Worker-side service that builds the complete version-scoped {@link VersionSymbolIndex}
- * from persisted PostgreSQL symbols, runs {@link DeterministicReferenceResolver},
- * persists {@code symbol_references} and {@code dependency_edges}, and records bounded metrics.
+ * Worker-side service that verifies active worker ownership, builds the version-scoped
+ * {@link VersionSymbolIndex}, runs {@link DeterministicReferenceResolver}, persists
+ * {@code symbol_references} and {@code dependency_edges}, and records bounded metrics.
  */
 @Service
 public class WorkerReferenceResolutionService {
@@ -32,16 +35,21 @@ public class WorkerReferenceResolutionService {
 
     private final WorkerSymbolPersistenceRepository symbolRepository;
     private final WorkerReferencePersistenceRepository referenceRepository;
+    private final WorkerFileInventoryRepository inventoryRepository;
     private final DeterministicReferenceResolver resolver;
     private final MeterRegistry meterRegistry;
 
+    @Autowired
     public WorkerReferenceResolutionService(
             WorkerSymbolPersistenceRepository symbolRepository,
             WorkerReferencePersistenceRepository referenceRepository,
+            WorkerFileInventoryRepository inventoryRepository,
             MeterRegistry meterRegistry) {
         this.symbolRepository = Objects.requireNonNull(symbolRepository, "symbolRepository must not be null");
         this.referenceRepository = Objects.requireNonNull(
                 referenceRepository, "referenceRepository must not be null");
+        this.inventoryRepository = Objects.requireNonNull(
+                inventoryRepository, "inventoryRepository must not be null");
         this.resolver = new DeterministicReferenceResolver();
         this.meterRegistry = Objects.requireNonNull(meterRegistry, "meterRegistry must not be null");
     }
@@ -49,10 +57,14 @@ public class WorkerReferenceResolutionService {
     public ResolutionOutcome resolveAndPersist(
             UUID repositoryId,
             UUID repositoryVersionId,
-            List<ExtractedFileReferences> extractedFiles) {
+            List<ExtractedFileReferences> extractedFiles,
+            VersionFencingContext fencing) {
         Objects.requireNonNull(repositoryId, "repositoryId must not be null");
         Objects.requireNonNull(repositoryVersionId, "repositoryVersionId must not be null");
         Objects.requireNonNull(extractedFiles, "extractedFiles must not be null");
+        Objects.requireNonNull(fencing, "fencing must not be null");
+
+        inventoryRepository.verifyOwnershipBeforeResolution(repositoryVersionId, fencing);
 
         Timer.Sample resolutionTimer = Timer.start(meterRegistry);
         List<VersionedSymbol> symbols = symbolRepository.loadVersionSymbols(repositoryVersionId, repositoryId);
@@ -63,7 +75,7 @@ public class WorkerReferenceResolutionService {
 
         Timer.Sample persistenceTimer = Timer.start(meterRegistry);
         PersistenceResult persistenceResult = referenceRepository.replaceVersionReferencesAndEdges(
-                repositoryVersionId, results, "TREE_SITTER");
+                repositoryVersionId, results, "TREE_SITTER", fencing);
         persistenceTimer.stop(meterRegistry.timer("quill.reference.persistence.duration"));
 
         List<ReferenceResolution> allResolutions = new ArrayList<>();

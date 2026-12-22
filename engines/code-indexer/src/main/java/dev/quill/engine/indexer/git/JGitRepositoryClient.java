@@ -1,23 +1,38 @@
 package dev.quill.engine.indexer.git;
 
+import dev.quill.engine.indexer.diff.DiffLimits;
+import dev.quill.engine.indexer.diff.JGitDiffEngine;
+import dev.quill.engine.indexer.diff.ThreeDotDiffResult;
 import dev.quill.engine.indexer.git.RepositoryIngestionException.FailureKind;
 import java.io.IOException;
+import java.net.Proxy;
 import java.net.URI;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.api.ResetCommand.ResetType;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.api.errors.InvalidRemoteException;
 import org.eclipse.jgit.api.errors.TransportException;
+import org.eclipse.jgit.errors.UnsupportedCredentialItem;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevWalk;
+import org.eclipse.jgit.transport.CredentialItem;
+import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.RefSpec;
+import org.eclipse.jgit.transport.Transport;
+import org.eclipse.jgit.transport.TransportHttp;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
+import org.eclipse.jgit.transport.http.HttpConnection;
+import org.eclipse.jgit.transport.http.HttpConnectionFactory;
 
 /**
  * Eclipse JGit implementation of {@link GitRepositoryClient}.
@@ -28,9 +43,11 @@ public class JGitRepositoryClient implements GitRepositoryClient {
     private static final int NETWORK_TIMEOUT_SECONDS = 30;
 
     private final RemoteRepositoryValidator validator;
+    private final JGitDiffEngine diffEngine;
 
     public JGitRepositoryClient(RemoteRepositoryValidator validator) {
         this.validator = Objects.requireNonNull(validator, "validator must not be null");
+        this.diffEngine = new JGitDiffEngine(this.validator);
     }
 
     @Override
@@ -44,13 +61,18 @@ public class JGitRepositoryClient implements GitRepositoryClient {
                     .setCloneAllBranches(true)
                     .setCloneSubmodules(false)
                     .setNoCheckout(true)
-                    .setTimeout(NETWORK_TIMEOUT_SECONDS);
+                    .setTimeout(NETWORK_TIMEOUT_SECONDS)
+                    .setTransportConfigCallback(transport -> configureTransportSecurity(transport));
             credentials.ifPresent(c ->
-                    cloneCmd.setCredentialsProvider(new UsernamePasswordCredentialsProvider(c.username(), c.token())));
+                    cloneCmd.setCredentialsProvider(hostScopedCredentialsProvider(remoteUri, c)));
             try (Git git = cloneCmd.call()) {
                 // Cloned with noCheckout; exact commit checkout happens explicitly
                 git.getRepository().getObjectDatabase();
             }
+        } catch (InvalidRemoteException ex) {
+            throw new RepositoryIngestionException(
+                    FailureKind.INVALID_REMOTE_URL,
+                    "Failed to clone remote repository: remote is inaccessible or does not exist");
         } catch (TransportException ex) {
             throw classifyTransportException("Failed to clone remote repository", ex);
         } catch (GitAPIException ex) {
@@ -76,14 +98,19 @@ public class JGitRepositoryClient implements GitRepositoryClient {
                             new RefSpec("+refs/heads/*:refs/remotes/origin/*"),
                             new RefSpec("+refs/pull/*/head:refs/remotes/origin/pr/*"))
                     .setRemoveDeletedRefs(true)
-                    .setTimeout(NETWORK_TIMEOUT_SECONDS);
+                    .setTimeout(NETWORK_TIMEOUT_SECONDS)
+                    .setTransportConfigCallback(transport -> configureTransportSecurity(transport));
             credentials.ifPresent(c ->
-                    fetchCmd.setCredentialsProvider(new UsernamePasswordCredentialsProvider(c.username(), c.token())));
+                    fetchCmd.setCredentialsProvider(hostScopedCredentialsProvider(expectedRemoteUri, c)));
             fetchCmd.call();
+        } catch (InvalidRemoteException ex) {
+            throw new RepositoryIngestionException(
+                    FailureKind.INVALID_REMOTE_URL,
+                    "Failed to fetch updates from remote repository: remote is inaccessible or does not exist");
         } catch (TransportException ex) {
             String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase(Locale.ROOT);
             if (msg.contains("pull/") && (msg.contains("not found") || msg.contains("no matching"))) {
-                fetchStandardBranchesOnly(repositoryDirectory, credentials);
+                fetchStandardBranchesOnly(repositoryDirectory, expectedRemoteUri, credentials);
                 return;
             }
             throw classifyTransportException("Failed to fetch updates from remote repository", ex);
@@ -96,16 +123,24 @@ public class JGitRepositoryClient implements GitRepositoryClient {
         }
     }
 
-    private void fetchStandardBranchesOnly(Path repositoryDirectory, Optional<GitCredentials> credentials) {
+    private void fetchStandardBranchesOnly(
+            Path repositoryDirectory,
+            URI expectedRemoteUri,
+            Optional<GitCredentials> credentials) {
         try (Git git = Git.open(repositoryDirectory.toFile())) {
             var fetchCmd = git.fetch()
                     .setRemote(Constants.DEFAULT_REMOTE_NAME)
                     .setRefSpecs(new RefSpec("+refs/heads/*:refs/remotes/origin/*"))
                     .setRemoveDeletedRefs(true)
-                    .setTimeout(NETWORK_TIMEOUT_SECONDS);
+                    .setTimeout(NETWORK_TIMEOUT_SECONDS)
+                    .setTransportConfigCallback(transport -> configureTransportSecurity(transport));
             credentials.ifPresent(c ->
-                    fetchCmd.setCredentialsProvider(new UsernamePasswordCredentialsProvider(c.username(), c.token())));
+                    fetchCmd.setCredentialsProvider(hostScopedCredentialsProvider(expectedRemoteUri, c)));
             fetchCmd.call();
+        } catch (InvalidRemoteException ex) {
+            throw new RepositoryIngestionException(
+                    FailureKind.INVALID_REMOTE_URL,
+                    "Failed to fetch branches from remote repository: remote is inaccessible or does not exist");
         } catch (TransportException ex) {
             throw classifyTransportException("Failed to fetch branches from remote repository", ex);
         } catch (GitAPIException | IOException ex) {
@@ -193,8 +228,24 @@ public class JGitRepositoryClient implements GitRepositoryClient {
         }
     }
 
+    @Override
+    public ThreeDotDiffResult computeThreeDotDiff(
+            Path repositoryDirectory,
+            String baseCommitSha,
+            String headCommitSha,
+            DiffLimits limits,
+            BooleanSupplier cancellationCheck) {
+        return diffEngine.computeThreeDotDiff(
+                repositoryDirectory, baseCommitSha, headCommitSha, limits, cancellationCheck);
+    }
+
     private static RepositoryIngestionException classifyTransportException(String prefix, TransportException ex) {
         String msg = ex.getMessage() == null ? "" : ex.getMessage().toLowerCase(Locale.ROOT);
+        if (msg.contains("redirection blocked") || (msg.contains("redirect") && msg.contains("not allowed"))) {
+            return new RepositoryIngestionException(
+                    FailureKind.INVALID_REMOTE_URL,
+                    prefix + ": remote redirection blocked");
+        }
         if (msg.contains("not authorized")
                 || msg.contains("authentication")
                 || msg.contains("401")
@@ -213,5 +264,70 @@ public class JGitRepositoryClient implements GitRepositoryClient {
                 FailureKind.TRANSIENT_NETWORK_ERROR,
                 prefix + ": transient transport failure",
                 ex);
+    }
+
+    private void configureTransportSecurity(Transport transport) {
+        if (transport instanceof TransportHttp httpTransport) {
+            HttpConnectionFactory delegate = httpTransport.getHttpConnectionFactory();
+            httpTransport.setHttpConnectionFactory(new ValidatingHttpConnectionFactory(delegate, validator));
+        }
+    }
+
+    private static CredentialsProvider hostScopedCredentialsProvider(
+            URI expectedRemoteUri,
+            GitCredentials credentials) {
+        var delegate = new UsernamePasswordCredentialsProvider(credentials.username(), credentials.token());
+        return new CredentialsProvider() {
+            @Override
+            public boolean isInteractive() {
+                return false;
+            }
+
+            @Override
+            public boolean supports(CredentialItem... items) {
+                return delegate.supports(items);
+            }
+
+            @Override
+            public boolean get(URIish uri, CredentialItem... items) throws UnsupportedCredentialItem {
+                if (!matchesExpectedOrigin(expectedRemoteUri, uri)) {
+                    return false;
+                }
+                return delegate.get(uri, items);
+            }
+        };
+    }
+
+    private static boolean matchesExpectedOrigin(URI expected, URIish actual) {
+        if (expected == null || actual == null) {
+            return false;
+        }
+        String expectedScheme = expected.getScheme();
+        String expectedHost = expected.getHost();
+        if (expectedScheme == null || expectedHost == null) {
+            return false;
+        }
+        if (!expectedScheme.equalsIgnoreCase(actual.getScheme())
+                || !expectedHost.equalsIgnoreCase(actual.getHost())) {
+            return false;
+        }
+        return expected.getPort() == actual.getPort();
+    }
+
+    private record ValidatingHttpConnectionFactory(
+            HttpConnectionFactory delegate,
+            RemoteRepositoryValidator validator) implements HttpConnectionFactory {
+
+        @Override
+        public HttpConnection create(URL url) throws IOException {
+            validator.validateRemoteUri(url.toString());
+            return delegate.create(url);
+        }
+
+        @Override
+        public HttpConnection create(URL url, Proxy proxy) throws IOException {
+            validator.validateRemoteUri(url.toString());
+            return delegate.create(url, proxy);
+        }
     }
 }

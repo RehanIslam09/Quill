@@ -127,7 +127,7 @@ class JavaAstExtractionServiceIT extends AbstractWorkersPostgresIntegrationTest 
 
         List<ParsedJavaFile> firstPass = new ArrayList<>();
         try (var lease = ingestionService.acquireForPullRequestJob(job)) {
-            FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersist(jobId, lease);
+            FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersistUnfencedForTesting(jobId, lease);
             AstExtractionSummary summary = astExtractionService.extract(
                     jobId,
                     discovery.repositoryVersionId(),
@@ -151,7 +151,7 @@ class JavaAstExtractionServiceIT extends AbstractWorkersPostgresIntegrationTest 
         // Lease was released cleanly; re-acquiring for same repo succeeds and consumer failure also releases lease
         assertThrows(AstConsumerException.class, () -> {
             try (var lease = ingestionService.acquireForPullRequestJob(job)) {
-                FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersist(jobId, lease);
+                FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersistUnfencedForTesting(jobId, lease);
                 astExtractionService.extract(
                         jobId,
                         discovery.repositoryVersionId(),
@@ -166,7 +166,7 @@ class JavaAstExtractionServiceIT extends AbstractWorkersPostgresIntegrationTest 
         // Re-acquiring after consumer failure succeeds cleanly and yields deterministic ASTs
         List<ParsedJavaFile> secondPass = new ArrayList<>();
         try (var lease = ingestionService.acquireForPullRequestJob(job)) {
-            FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersist(jobId, lease);
+            FileDiscoveryResult discovery = fileDiscoveryService.discoverAndPersistUnfencedForTesting(jobId, lease);
             astExtractionService.extract(
                     jobId,
                     discovery.repositoryVersionId(),

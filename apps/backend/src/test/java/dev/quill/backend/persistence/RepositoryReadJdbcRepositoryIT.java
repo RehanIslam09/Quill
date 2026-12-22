@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -40,8 +41,10 @@ class RepositoryReadJdbcRepositoryIT extends AbstractPostgresIntegrationTest {
         assertTrue(empty.items().isEmpty());
         assertEquals(0L, empty.totalItems());
 
-        assertThrows(IllegalArgumentException.class,
+        InvalidDataAccessApiUsageException invalidSizeException = assertThrows(
+                InvalidDataAccessApiUsageException.class,
                 () -> repositoryReadJdbcRepository.listRepositories(0, 101, null));
+        assertTrue(invalidSizeException.getCause() instanceof IllegalArgumentException);
 
         UUID instId = jdbcTemplate.queryForObject(
                 "INSERT INTO github_installations (github_installation_id, account_login, account_type, status) "

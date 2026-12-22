@@ -7,7 +7,7 @@ spring:
 
 quill:
   jobs:
-    redis-queue-key: quill:jobs:notify:test
+    redis-queue-key: quill:jobs:notify:test-workers
     poll-interval-ms: 500
     sweeper-interval-ms: 1000
     lease-duration-seconds: 30

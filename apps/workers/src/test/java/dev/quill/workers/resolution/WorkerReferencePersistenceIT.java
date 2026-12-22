@@ -305,9 +305,9 @@ class WorkerReferencePersistenceIT extends AbstractWorkersPostgresIntegrationTes
 
     private UUID insertPendingJob(String idempotencyKey) {
         return jdbcTemplate.queryForObject(
-                "INSERT INTO analysis_jobs (repository_id, pull_request_id, pull_request_revision_id, "
-                        + "job_type, status, idempotency_key) "
-                        + "SELECT ?, pull_request_id, id, 'ANALYZE_PR', 'PENDING', ? "
+                "INSERT INTO analysis_jobs (repository_id, pull_request_revision_id, "
+                        + "job_type, target_sha, status, idempotency_key) "
+                        + "SELECT ?, id, 'ANALYZE_PR', head_sha, 'PENDING', ? "
                         + "FROM pull_request_revisions WHERE id = ? RETURNING id",
                 UUID.class, repositoryId, idempotencyKey, revisionId);
     }

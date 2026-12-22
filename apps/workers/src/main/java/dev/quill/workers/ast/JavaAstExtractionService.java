@@ -81,8 +81,19 @@ public class JavaAstExtractionService {
             PrWorkspaceLease lease,
             RepositoryInventory inventory,
             JavaAstChunkConsumer consumer) {
+        return extractWithReferences(
+                jobId, repositoryVersionId, lease, inventory, consumer, new BatchCancellationToken());
+    }
+
+    public AstExtractionSummary extractWithReferences(
+            UUID jobId,
+            UUID repositoryVersionId,
+            PrWorkspaceLease lease,
+            RepositoryInventory inventory,
+            JavaAstChunkConsumer consumer,
+            BatchCancellationToken cancellationToken) {
         return extractInternal(
-                jobId, repositoryVersionId, lease, inventory, consumer, new BatchCancellationToken(), true);
+                jobId, repositoryVersionId, lease, inventory, consumer, cancellationToken, true);
     }
 
     private AstExtractionSummary extractInternal(

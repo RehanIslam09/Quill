@@ -38,7 +38,10 @@ public abstract class AbstractWorkersPostgresIntegrationTest {
                 "V3__hybrid_retrieval_and_embeddings.sql",
                 "V4__webhooks_pr_revisions_and_jobs.sql",
                 "V5__review_findings_and_evidence.sql",
-                "V6__semantic_symbol_identity_and_metadata.sql");
+                "V6__semantic_symbol_identity_and_metadata.sql",
+                "V7__symbol_references_and_resolution_evidence.sql",
+                "V8__pr_change_sets_and_diff_hunks.sql",
+                "V9__pr_change_set_hardening.sql");
         try (var conn = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
                 Statement stmt = conn.createStatement()) {

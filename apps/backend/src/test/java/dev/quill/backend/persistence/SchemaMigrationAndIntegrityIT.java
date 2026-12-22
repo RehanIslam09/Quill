@@ -31,7 +31,7 @@ class SchemaMigrationAndIntegrityIT extends AbstractPostgresIntegrationTest {
     private TransactionTemplate transactionTemplate;
 
     @Test
-    void shouldMigrateAll19TablesAndRequiredIndexes() {
+    void shouldMigrateAllTablesAndRequiredIndexes() {
         List<String> tables = jdbcTemplate.queryForList(
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
@@ -42,14 +42,16 @@ class SchemaMigrationAndIntegrityIT extends AbstractPostgresIntegrationTest {
                 "repository_versions", "repository_branches", "files", "symbols", "dependency_edges",
                 "code_chunks", "embedding_models", "code_embeddings",
                 "webhook_deliveries", "pull_requests", "pull_request_revisions",
-                "pull_request_files", "analysis_jobs", "review_findings", "finding_evidence");
+                "pull_request_files", "pull_request_change_sets", "pull_request_file_hunks",
+                "analysis_jobs", "review_findings", "finding_evidence",
+                "symbol_references");
 
         assertTrue(tables.containsAll(expected), "Missing tables: " + expected);
 
-        Integer flywayCount = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE success = true AND version IS NOT NULL",
-                Integer.class);
-        assertEquals(6, flywayCount);
+        Set<String> appliedVersions = Set.copyOf(jdbcTemplate.queryForList(
+                "SELECT version FROM flyway_schema_history WHERE success = true AND version IS NOT NULL",
+                String.class));
+        assertEquals(Set.of("1", "2", "3", "4", "5", "6", "7", "8", "9"), appliedVersions);
 
         List<String> indexes = jdbcTemplate.queryForList(
                 "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'",
@@ -60,6 +62,9 @@ class SchemaMigrationAndIntegrityIT extends AbstractPostgresIntegrationTest {
         assertTrue(indexes.contains("uq_analysis_jobs_active_idempotency"));
         assertTrue(indexes.contains("uq_symbols_version_key"));
         assertTrue(indexes.contains("idx_symbols_file_id"));
+        assertTrue(indexes.contains("uq_symbol_references_version_key"));
+        assertTrue(indexes.contains("idx_symbol_references_version_status"));
+        assertTrue(indexes.contains("uq_pr_change_sets_single_completed"));
     }
 
     @Test
@@ -169,6 +174,79 @@ class SchemaMigrationAndIntegrityIT extends AbstractPostgresIntegrationTest {
 
         assertThrows(DataIntegrityViolationException.class, () ->
                 jdbcTemplate.update("DELETE FROM repositories WHERE id = ?", repoId));
+
+        // Cross-repo change_set head version must fail
+        UUID otherRepo = insertRepo(instId, 31L, "acme", "other");
+        UUID otherVer = insertVersion(otherRepo, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        assertThrows(DataIntegrityViolationException.class, () ->
+                jdbcTemplate.update(
+                        "INSERT INTO pull_request_change_sets (repository_id, pull_request_id, "
+                                + "pull_request_revision_id, analysis_job_id, change_set_key, base_sha, "
+                                + "head_sha, merge_base_sha, merge_base_count, algorithm_version, "
+                                + "head_repository_version_id, status) "
+                                + "VALUES (?, ?, ?, ?, 'bad-cs', 'base', 'head', 'mb', 1, "
+                                + "'jgit-histogram-v1', ?, 'COMPLETED')",
+                        repoId, prId, revId, jobId, otherVer));
+
+        // Valid change_set, file, and hunk + cascade check on revision purge
+        UUID csId = jdbcTemplate.queryForObject(
+                "INSERT INTO pull_request_change_sets (repository_id, pull_request_id, "
+                        + "pull_request_revision_id, analysis_job_id, change_set_key, base_sha, "
+                        + "head_sha, merge_base_sha, merge_base_count, algorithm_version, "
+                        + "head_repository_version_id, status) "
+                        + "VALUES (?, ?, ?, ?, 'good-cs', 'base', 'head', 'mb', 1, "
+                        + "'jgit-histogram-v1', ?, 'COMPLETED') RETURNING id",
+                UUID.class, repoId, prId, revId, jobId, verId);
+        UUID prFileId = jdbcTemplate.queryForObject(
+                "INSERT INTO pull_request_files (repository_id, change_set_id, pull_request_revision_id, "
+                        + "file_index, file_path, change_type, additions, deletions) "
+                        + "VALUES (?, ?, ?, 0, 'X.java', 'MODIFIED', 1, 0) RETURNING id",
+                UUID.class, repoId, csId, revId);
+        // Cross-repo hunk must fail
+        assertThrows(DataIntegrityViolationException.class, () ->
+                jdbcTemplate.update(
+                        "INSERT INTO pull_request_file_hunks (repository_id, change_set_id, "
+                                + "pull_request_file_id, hunk_index, hunk_key, old_start_line, old_line_count, "
+                                + "new_start_line, new_line_count, hunk_header, patch_excerpt, patch_bytes) "
+                                + "VALUES (?, ?, ?, 0, 'hk', 1, 0, 1, 1, '@@ -1,0 +1,1 @@', '+x', 2)",
+                        otherRepo, csId, prFileId));
+        jdbcTemplate.update(
+                "INSERT INTO pull_request_file_hunks (repository_id, change_set_id, "
+                        + "pull_request_file_id, hunk_index, hunk_key, old_start_line, old_line_count, "
+                        + "new_start_line, new_line_count, hunk_header, patch_excerpt, patch_bytes) "
+                        + "VALUES (?, ?, ?, 0, 'hk', 1, 0, 1, 1, '@@ -1,0 +1,1 @@', '+x', 2)",
+                repoId, csId, prFileId);
+
+        // V9: PARTIAL historical preservation with distinct limits_fingerprint + single COMPLETED enforcement
+        UUID partialCs = jdbcTemplate.queryForObject(
+                "INSERT INTO pull_request_change_sets (repository_id, pull_request_id, "
+                        + "pull_request_revision_id, analysis_job_id, change_set_key, base_sha, "
+                        + "head_sha, merge_base_sha, merge_base_count, merge_base_strategy, "
+                        + "algorithm_version, limits_fingerprint, status) "
+                        + "VALUES (?, ?, ?, ?, 'partial-cs', 'base', 'head', 'mb', 1, "
+                        + "'SINGLE_LCA', 'jgit-histogram-v1', 'limits-1', 'PARTIAL') RETURNING id",
+                UUID.class, repoId, prId, revId, jobId);
+        // Second COMPLETED row for same (revision, merge_base, algorithm) must fail uq_pr_change_sets_single_completed
+        assertThrows(DataIntegrityViolationException.class, () ->
+                jdbcTemplate.update(
+                        "INSERT INTO pull_request_change_sets (repository_id, pull_request_id, "
+                                + "pull_request_revision_id, analysis_job_id, change_set_key, base_sha, "
+                                + "head_sha, merge_base_sha, merge_base_count, merge_base_strategy, "
+                                + "algorithm_version, limits_fingerprint, supersedes_change_set_id, status) "
+                                + "VALUES (?, ?, ?, ?, 'dup-comp', 'base', 'head', 'mb', 1, "
+                                + "'SINGLE_LCA', 'jgit-histogram-v1', 'limits-2', ?, 'COMPLETED')",
+                        repoId, prId, revId, jobId, partialCs));
+        // Cross-revision supersedes_change_set_id must fail fk_pr_change_sets_supersedes
+        UUID rev2Id = insertPrRevision(prId, repoId, 2, "base2", "head2");
+        assertThrows(DataIntegrityViolationException.class, () ->
+                jdbcTemplate.update(
+                        "INSERT INTO pull_request_change_sets (repository_id, pull_request_id, "
+                                + "pull_request_revision_id, change_set_key, base_sha, "
+                                + "head_sha, merge_base_sha, merge_base_count, merge_base_strategy, "
+                                + "algorithm_version, limits_fingerprint, supersedes_change_set_id, status) "
+                                + "VALUES (?, ?, ?, 'bad-super', 'base2', 'head2', 'mb', 1, "
+                                + "'SINGLE_LCA', 'jgit-histogram-v1', 'limits-2', ?, 'PARTIAL')",
+                        repoId, prId, rev2Id, partialCs));
 
         // Stage 1: Mark for deletion, Stage 2: Purge expired findings/revisions then repository
         jdbcTemplate.update(

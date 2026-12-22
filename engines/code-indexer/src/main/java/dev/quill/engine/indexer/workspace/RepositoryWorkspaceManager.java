@@ -1,5 +1,7 @@
 package dev.quill.engine.indexer.workspace;
 
+import dev.quill.engine.indexer.diff.DiffLimits;
+import dev.quill.engine.indexer.diff.ThreeDotDiffResult;
 import dev.quill.engine.indexer.git.GitCredentialProvider;
 import dev.quill.engine.indexer.git.GitRepositoryClient;
 import dev.quill.engine.indexer.git.RemoteRepositoryValidator;
@@ -19,6 +21,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,6 +54,18 @@ public class RepositoryWorkspaceManager {
         public String ensureRevisionAvailable(String commitSha) {
             return revisionResolver.ensureCommitAvailable(
                     workspace.repositoryId(), workspace.workspaceDirectory(), workspace.remoteUri(), commitSha);
+        }
+
+        public ThreeDotDiffResult computeThreeDotDiff(
+                String baseSha,
+                String headSha,
+                DiffLimits limits,
+                BooleanSupplier cancellationCheck) {
+            if (closed) {
+                throw new IllegalStateException("Workspace lease already closed");
+            }
+            return gitClient.computeThreeDotDiff(
+                    workspace.workspaceDirectory(), baseSha, headSha, limits, cancellationCheck);
         }
 
         public String checkoutExactRevision(String commitSha) {

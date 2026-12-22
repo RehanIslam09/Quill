@@ -255,11 +255,10 @@ public class PullRequestReadJdbcRepository {
 
     private List<ReviewFindingInfo> loadFindings(UUID revisionId) {
         return jdbcTemplate.query("""
-                SELECT rf.id, rf.severity, rf.source, rf.category, f.file_path,
-                       rf.start_line, rf.end_line, rf.title, rf.explanation,
+                SELECT rf.id, rf.severity, rf.source, rf.category, rf.file_path,
+                       rf.start_line, rf.end_line, rf.title, rf.body,
                        rf.suggested_fix, rf.confidence
                 FROM review_findings rf
-                JOIN files f ON f.id = rf.file_id
                 WHERE rf.pull_request_revision_id = ?
                 ORDER BY rf.created_at ASC, rf.id ASC
                 """,
@@ -274,7 +273,7 @@ public class PullRequestReadJdbcRepository {
                             rs.getInt("start_line"),
                             rs.getInt("end_line"),
                             rs.getString("title"),
-                            rs.getString("explanation"),
+                            rs.getString("body"),
                             rs.getString("suggested_fix"),
                             conf != null ? conf.doubleValue() : null);
                 },

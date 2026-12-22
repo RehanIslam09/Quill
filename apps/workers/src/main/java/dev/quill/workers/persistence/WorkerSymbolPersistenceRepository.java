@@ -5,6 +5,7 @@ import dev.quill.engine.indexer.ast.JavaDeclarationKind;
 import dev.quill.engine.indexer.ast.ParseProvenance;
 import dev.quill.engine.indexer.ast.ParseStatus;
 import dev.quill.engine.indexer.symbol.SemanticSymbol;
+import dev.quill.workers.persistence.WorkerFileInventoryRepository.VersionFencingContext;
 import java.sql.Array;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,13 +40,45 @@ public class WorkerSymbolPersistenceRepository {
     }
 
     private final JdbcTemplate jdbcTemplate;
+    private final WorkerFileInventoryRepository inventoryRepository;
 
     public WorkerSymbolPersistenceRepository(JdbcTemplate jdbcTemplate) {
+        this(jdbcTemplate, new WorkerFileInventoryRepository(jdbcTemplate));
+    }
+
+    @Autowired
+    public WorkerSymbolPersistenceRepository(
+            JdbcTemplate jdbcTemplate,
+            WorkerFileInventoryRepository inventoryRepository) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate must not be null");
+        this.inventoryRepository = Objects.requireNonNull(
+                inventoryRepository, "inventoryRepository must not be null");
+    }
+
+    /**
+     * Test-only unfenced symbol persistence helper.
+     * Production worker paths must invoke {@link #persistChunkSymbols(UUID, Map, Set, VersionFencingContext)}.
+     */
+    @Transactional
+    public PersistenceStats persistChunkSymbols(
+            UUID repositoryVersionId,
+            Map<String, List<SemanticSymbol>> symbolsByFilePath,
+            Set<String> clearedFilePaths) {
+        return persistChunkSymbolsInternal(repositoryVersionId, symbolsByFilePath, clearedFilePaths);
     }
 
     @Transactional
     public PersistenceStats persistChunkSymbols(
+            UUID repositoryVersionId,
+            Map<String, List<SemanticSymbol>> symbolsByFilePath,
+            Set<String> clearedFilePaths,
+            VersionFencingContext fencing) {
+        Objects.requireNonNull(repositoryVersionId, "repositoryVersionId must not be null");
+        inventoryRepository.assertFencedOwnership(repositoryVersionId, fencing);
+        return persistChunkSymbolsInternal(repositoryVersionId, symbolsByFilePath, clearedFilePaths);
+    }
+
+    private PersistenceStats persistChunkSymbolsInternal(
             UUID repositoryVersionId,
             Map<String, List<SemanticSymbol>> symbolsByFilePath,
             Set<String> clearedFilePaths) {

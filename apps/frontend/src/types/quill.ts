@@ -283,3 +283,270 @@ export interface GuardrailSettings {
   includeSuggestedFixes: boolean;
   publishGitHubComments: boolean;
 }
+
+export type SymbolKind =
+  | "MODULE"
+  | "CLASS"
+  | "INTERFACE"
+  | "ENUM"
+  | "RECORD"
+  | "ANNOTATION"
+  | "METHOD"
+  | "CONSTRUCTOR"
+  | "FIELD";
+
+export type ReferenceResolutionStatus =
+  | "RESOLVED"
+  | "UNRESOLVED"
+  | "AMBIGUOUS"
+  | "EXTERNAL"
+  | "UNSUPPORTED";
+
+export type ReferenceDirection = "ALL" | "OUTGOING" | "INCOMING";
+
+export interface SourceSpan {
+  startLine: number;
+  endLine: number;
+  startByte: number | null;
+  endByte: number | null;
+  startColumn: number | null;
+  endColumn: number | null;
+}
+
+export interface RepositoryDetail {
+  id: string;
+  owner: string;
+  name: string;
+  fullName: string;
+  isPrivate: boolean;
+  defaultBranch: string | null;
+  primaryLanguage: string | null;
+  repositoryStatus: string;
+  latestIndexStatus: IndexStatus | null;
+  latestVersionId: string | null;
+  latestCommitSha: string | null;
+  lastIndexedAt: string | null;
+  fileCount: number;
+  javaFileCount: number;
+  symbolCount: number;
+  referenceCount: number;
+  resolvedReferenceCount: number;
+  unresolvedReferenceCount: number;
+  ambiguousReferenceCount: number;
+  externalReferenceCount: number;
+  unsupportedReferenceCount: number;
+  edgeCount: number;
+}
+
+export interface VersionAnalysisJobInfo {
+  id: string;
+  jobType: string;
+  status: string;
+  attemptCount: number;
+  maxAttempts: number;
+  errorMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface RepositoryVersionSummary {
+  id: string;
+  repositoryId: string;
+  commitSha: string;
+  indexStatus: IndexStatus;
+  createdAt: string;
+  indexedAt: string | null;
+  fileCount: number;
+  javaFileCount: number;
+  symbolCount: number;
+  referenceCount: number;
+  edgeCount: number;
+  latestJob: VersionAnalysisJobInfo | null;
+}
+
+export interface RepositoryFile {
+  id: string;
+  repositoryVersionId: string;
+  filePath: string;
+  previousPath: string | null;
+  language: string;
+  contentHash: string;
+  lineCount: number;
+  isTest: boolean;
+  createdAt: string;
+  symbolCount: number;
+  referenceCount: number;
+}
+
+export interface SymbolSummary {
+  id: string;
+  repositoryVersionId: string;
+  fileId: string;
+  filePath: string;
+  parentSymbolId: string | null;
+  parentQualifiedName: string | null;
+  symbolKey: string;
+  qualifiedName: string;
+  simpleName: string;
+  canonicalSignature: string | null;
+  kind: string;
+  visibility: string | null;
+  modifiers: string[];
+  span: SourceSpan;
+  isTest: boolean;
+  extractionStatus: string;
+}
+
+export interface RepositoryFileDetail {
+  file: RepositoryFile;
+  referenceStatusCounts: Record<string, number>;
+  symbols: SymbolSummary[];
+}
+
+export interface SymbolDetail {
+  id: string;
+  repositoryVersionId: string;
+  fileId: string;
+  filePath: string;
+  parentSymbolId: string | null;
+  parentSymbolKey: string | null;
+  parentQualifiedName: string | null;
+  symbolKey: string;
+  identityVersion: string;
+  scipSymbol: string | null;
+  qualifiedName: string;
+  simpleName: string;
+  canonicalSignature: string | null;
+  signature: string | null;
+  kind: string;
+  visibility: string | null;
+  resolutionSource: string;
+  returnType: string | null;
+  modifiers: string[];
+  annotations: string[];
+  typeParameters: string[];
+  extendsTypes: string[];
+  implementsTypes: string[];
+  throwsTypes: string[];
+  span: SourceSpan;
+  isTest: boolean;
+  extractionStatus: string;
+  createdAt: string;
+}
+
+export interface SymbolRefEndpoint {
+  id: string;
+  symbolKey: string;
+  qualifiedName: string;
+  simpleName: string;
+  canonicalSignature: string | null;
+  kind: string;
+  fileId: string;
+  filePath: string;
+  startLine: number;
+  endLine: number;
+}
+
+export interface DirectionReferenceCounts {
+  total: number;
+  byResolutionStatus: Record<string, number>;
+  byReferenceKind: Record<string, number>;
+  byResolutionMethod: Record<string, number>;
+}
+
+export interface SymbolReferenceSummary {
+  repositoryVersionId: string;
+  symbolId: string;
+  outgoing: DirectionReferenceCounts;
+  incoming: DirectionReferenceCounts;
+}
+
+export interface SymbolReference {
+  id: string;
+  repositoryVersionId: string;
+  direction: "OUTGOING" | "INCOMING";
+  referenceKey: string;
+  referenceKind: string;
+  resolutionStatus: ReferenceResolutionStatus;
+  resolutionMethod: string;
+  attributionStatus: string;
+  provenance: string;
+  sourceFileId: string;
+  sourceFilePath: string;
+  sourceSymbol: SymbolRefEndpoint | null;
+  targetSymbol: SymbolRefEndpoint | null;
+  qualifier: string | null;
+  candidateTargetName: string;
+  arity: number | null;
+  candidateTargetSymbolKeys: string[];
+  externalFqn: string | null;
+  diagnosticCode: string | null;
+  span: SourceSpan;
+  createdAt: string;
+}
+
+export interface EdgeEvidenceSpan {
+  referenceId: string;
+  referenceKind: string;
+  resolutionMethod: string;
+  sourceFilePath: string;
+  startLine: number;
+  endLine: number;
+  startColumn: number;
+  endColumn: number;
+  candidateTargetName: string;
+}
+
+export interface SymbolDependencyEdge {
+  id: string;
+  edgeType: string;
+  provenance: string;
+  confidence: number;
+  weight: number;
+  sourceSymbol: SymbolRefEndpoint;
+  targetSymbol: SymbolRefEndpoint;
+  evidenceSpans: EdgeEvidenceSpan[];
+}
+
+export interface SymbolDependencies {
+  repositoryVersionId: string;
+  symbolId: string;
+  focusSymbol: SymbolRefEndpoint;
+  limitPerDirection: number;
+  outgoingTruncated: boolean;
+  incomingTruncated: boolean;
+  outgoing: SymbolDependencyEdge[];
+  incoming: SymbolDependencyEdge[];
+}
+
+export interface RepositoryFilesParams {
+  page?: number;
+  size?: number;
+  language?: string;
+  category?: "SOURCE" | "TEST";
+  isTest?: boolean;
+  pathPrefix?: string;
+}
+
+export interface VersionSymbolsParams {
+  page?: number;
+  size?: number;
+  fileId?: string;
+  kind?: string;
+  q?: string;
+}
+
+export interface SymbolReferencesParams {
+  page?: number;
+  size?: number;
+  direction?: ReferenceDirection;
+  status?: ReferenceResolutionStatus;
+  kind?: string;
+}
+
+export interface SymbolDependenciesParams {
+  direction?: ReferenceDirection;
+  edgeType?: string;
+  limit?: number;
+}

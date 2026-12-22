@@ -11,6 +11,8 @@ import dev.quill.engine.indexer.discovery.FileCategory;
 import dev.quill.engine.indexer.discovery.FileLanguage;
 import dev.quill.engine.indexer.discovery.IndexabilityStatus;
 import dev.quill.engine.indexer.git.RemoteRepositoryValidator;
+import dev.quill.engine.indexer.git.RepositoryIngestionException;
+import dev.quill.engine.indexer.git.RepositoryIngestionException.FailureKind;
 import dev.quill.workers.AbstractWorkersPostgresIntegrationTest;
 import dev.quill.workers.ingestion.RemoteUrlResolver;
 import dev.quill.workers.persistence.WorkerFileInventoryRepository;
@@ -74,7 +76,13 @@ class WorkerExecutionIT extends AbstractWorkersPostgresIntegrationTest {
         @Bean
         @Primary
         RemoteUrlResolver testRemoteUrlResolver() {
-            return fullName -> localRemoteRepo.toUri().toString();
+            return fullName -> {
+                if ("w-org/transient-retry-repo".equals(fullName)) {
+                    throw new RepositoryIngestionException(
+                            FailureKind.TRANSIENT_NETWORK_ERROR, "Simulated transient clone failure");
+                }
+                return localRemoteRepo.toUri().toString();
+            };
         }
     }
 
@@ -250,19 +258,37 @@ class WorkerExecutionIT extends AbstractWorkersPostgresIntegrationTest {
 
     @Test
     void shouldExhaustRetriesForRetryableJobFailure() {
+        long ghId = System.nanoTime();
+        UUID instId = jdbcTemplate.queryForObject(
+                "INSERT INTO github_installations (github_installation_id, account_login, account_type, status) "
+                        + "VALUES (?, 'retry-org', 'ORGANIZATION', 'ACTIVE') RETURNING id",
+                UUID.class, ghId);
+        UUID retryRepoId = jdbcTemplate.queryForObject(
+                "INSERT INTO repositories (installation_id, github_repo_id, owner, name, full_name, status) "
+                        + "VALUES (?, ?, 'w-org', 'transient-retry-repo', 'w-org/transient-retry-repo', 'ACTIVE') "
+                        + "ON CONFLICT (full_name) DO UPDATE SET status = 'ACTIVE' RETURNING id",
+                UUID.class, instId, ghId + 1);
+        UUID versionId = jdbcTemplate.queryForObject(
+                "INSERT INTO repository_versions (repository_id, commit_sha, index_status) "
+                        + "VALUES (?, ?, 'PENDING') RETURNING id",
+                UUID.class, retryRepoId, headSha);
         UUID jobId = jdbcTemplate.queryForObject(
-                "INSERT INTO analysis_jobs (repository_id, job_type, target_sha, idempotency_key, "
-                        + "status, max_attempts) VALUES (?, 'INDEX_REPOSITORY', 'sha', ?, 'PENDING', 2) "
-                        + "RETURNING id",
-                UUID.class, repositoryId, "idem-fail-" + UUID.randomUUID());
+                "INSERT INTO analysis_jobs (repository_id, repository_version_id, job_type, target_sha, "
+                        + "idempotency_key, status, max_attempts) VALUES (?, ?, 'INDEX_REPOSITORY', ?, ?, "
+                        + "'PENDING', 2) RETURNING id",
+                UUID.class, retryRepoId, versionId, headSha, "idem-fail-" + UUID.randomUUID());
 
         assertTrue(jobExecutor.processNextAvailableJob());
         assertEquals("PENDING", fetchStatus(jobId));
+        assertEquals("INDEXING", jdbcTemplate.queryForObject(
+                "SELECT index_status FROM repository_versions WHERE id = ?", String.class, versionId));
 
         jdbcTemplate.update("UPDATE analysis_jobs SET next_attempt_at = now() WHERE id = ?", jobId);
         assertTrue(jobExecutor.processNextAvailableJob());
         assertEquals("FAILED", fetchStatus(jobId));
         assertEquals(2, fetchAttempts(jobId));
+        assertEquals("FAILED", jdbcTemplate.queryForObject(
+                "SELECT index_status FROM repository_versions WHERE id = ?", String.class, versionId));
     }
 
     @Test

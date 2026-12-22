@@ -2,6 +2,9 @@ package dev.quill.backend.github;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.quill.engine.indexer.git.github.GitHubAppTokenException;
+import dev.quill.engine.indexer.git.github.GitHubInstallationTokenClient;
+import dev.quill.engine.indexer.git.github.HttpGitHubInstallationTokenClient;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -9,14 +12,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.KeyFactory;
 import java.security.MessageDigest;
-import java.security.PrivateKey;
 import java.security.SecureRandom;
-import java.security.Signature;
-import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -53,15 +50,14 @@ public class GitHubAppClient {
             boolean isPrivate) {
     }
 
-    private final String appId;
     private final String appSlug;
-    private final String privateKeyPath;
     private final String clientId;
     private final String clientSecret;
     private final String frontendBaseUrl;
     private final byte[] stateSigningKey;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+    private final GitHubInstallationTokenClient tokenClient;
 
     public GitHubAppClient(
             @Value("${quill.github.app-id:}") String appId,
@@ -71,15 +67,14 @@ public class GitHubAppClient {
             @Value("${quill.github.client-secret:}") String clientSecret,
             @Value("${quill.github.webhook-secret:}") String webhookSecret,
             @Value("${quill.api.frontend-base-url:http://localhost:3000}") String frontendBaseUrl) {
-        this.appId = appId != null ? appId.trim() : "";
         this.appSlug = appSlug != null ? appSlug.trim() : "";
-        this.privateKeyPath = privateKeyPath != null ? privateKeyPath.trim() : "";
         this.clientId = clientId != null ? clientId.trim() : "";
         this.clientSecret = clientSecret != null ? clientSecret.trim() : "";
         this.frontendBaseUrl = frontendBaseUrl != null ? frontendBaseUrl.trim().replaceAll("/+$", "")
                 : "http://localhost:3000";
         this.objectMapper = new ObjectMapper();
         this.httpClient = HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build();
+        this.tokenClient = new HttpGitHubInstallationTokenClient(appId, privateKeyPath);
 
         if (webhookSecret != null && !webhookSecret.isBlank()) {
             this.stateSigningKey = webhookSecret.getBytes(StandardCharsets.UTF_8);
@@ -96,13 +91,14 @@ public class GitHubAppClient {
 
     public List<String> missingConfiguration() {
         List<String> missing = new ArrayList<>();
-        if (appId.isEmpty()) {
+        List<String> tokenMissing = tokenClient.missingConfiguration();
+        if (tokenMissing.contains("GITHUB_APP_ID")) {
             missing.add("GITHUB_APP_ID");
         }
         if (appSlug.isEmpty()) {
             missing.add("GITHUB_APP_SLUG");
         }
-        if (privateKeyPath.isEmpty() || !Files.isRegularFile(Path.of(privateKeyPath))) {
+        if (tokenMissing.contains("GITHUB_APP_PRIVATE_KEY_PATH")) {
             missing.add("GITHUB_APP_PRIVATE_KEY_PATH");
         }
         if (clientId.isEmpty()) {
@@ -215,17 +211,11 @@ public class GitHubAppClient {
     }
 
     private String createInstallationAccessToken(long installationId) {
-        String jwt = createAppJwt();
-        JsonNode root = sendJsonRequest(
-                "POST",
-                "https://api.github.com/app/installations/" + installationId + "/access_tokens",
-                jwt,
-                "{}");
-        String token = root.path("token").asText("");
-        if (token.isEmpty()) {
-            throw new IllegalStateException("GitHub API did not return an installation access token");
+        try {
+            return tokenClient.createInstallationAccessToken(installationId).token();
+        } catch (GitHubAppTokenException ex) {
+            throw new IllegalStateException(ex.getMessage(), ex);
         }
-        return token;
     }
 
     private JsonNode sendJsonRequest(String method, String url, String bearerToken, String body) {
@@ -261,33 +251,10 @@ public class GitHubAppClient {
             throw new IllegalStateException("GitHub App is not configured");
         }
         try {
-            long now = Instant.now().getEpochSecond();
-            String header = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString("{\"alg\":\"RS256\",\"typ\":\"JWT\"}".getBytes(StandardCharsets.UTF_8));
-            String payloadJson = "{\"iat\":" + (now - 60) + ",\"exp\":" + (now + 540)
-                    + ",\"iss\":\"" + appId + "\"}";
-            String payload = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(payloadJson.getBytes(StandardCharsets.UTF_8));
-            String signingInput = header + "." + payload;
-
-            PrivateKey key = loadPkcs8PrivateKey(Path.of(privateKeyPath));
-            Signature sig = Signature.getInstance("SHA256withRSA");
-            sig.initSign(key);
-            sig.update(signingInput.getBytes(StandardCharsets.UTF_8));
-            String signature = Base64.getUrlEncoder().withoutPadding().encodeToString(sig.sign());
-            return signingInput + "." + signature;
-        } catch (Exception ex) {
-            throw new IllegalStateException("Failed to sign GitHub App JWT", ex);
+            return tokenClient.createAppJwt();
+        } catch (GitHubAppTokenException ex) {
+            throw new IllegalStateException(ex.getMessage(), ex);
         }
-    }
-
-    private static PrivateKey loadPkcs8PrivateKey(Path path) throws Exception {
-        String pem = Files.readString(path, StandardCharsets.UTF_8)
-                .replace("-----BEGIN PRIVATE KEY-----", "")
-                .replace("-----END PRIVATE KEY-----", "")
-                .replaceAll("\\s+", "");
-        byte[] decoded = Base64.getDecoder().decode(pem);
-        return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(decoded));
     }
 
     private String hmacHex(String data) {
